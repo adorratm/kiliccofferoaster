@@ -6,7 +6,6 @@
   "build": {
     "development": {
       "corepack": true,
-      "node": "26.15.1",
       "developmentClient": true,
       "distribution": "internal",
       "channel": "development",
@@ -20,7 +19,6 @@
     },
     "preview": {
       "corepack": true,
-      "node": "26.15.1",
       "distribution": "internal",
       "channel": "preview",
       "android": { "buildType": "apk" },
@@ -31,7 +29,6 @@
     },
     "production": {
       "corepack": true,
-      "node": "26.15.1",
       "autoIncrement": true,
       "channel": "production",
       "android": { "buildType": "app-bundle" },
