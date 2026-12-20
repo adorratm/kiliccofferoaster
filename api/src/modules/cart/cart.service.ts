@@ -176,6 +176,8 @@ export class CartService {
 
   async getCart(userId?: string | null, sessionId?: string | null) {
     const cart = await this.getOrCreateCart(userId, sessionId);
+    // Kampanya başlangıç/bitişine göre sepet fiyatlarını güncel tut
+    await this.campaigns.refreshCartItemPrices(cart.items || []);
     return this.withTotals(cart);
   }
 
@@ -232,6 +234,7 @@ export class CartService {
     const campaignPrice = await this.campaigns.priceForProduct(
       product.id,
       unitPrice,
+      variantId,
     );
     if (campaignPrice) {
       unitPrice = campaignPrice.salePrice;

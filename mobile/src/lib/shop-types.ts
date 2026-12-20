@@ -6,6 +6,7 @@ export type ProductVariant = {
   grindOption?: string | null;
   roastOption?: string | null;
   price: string;
+  compareAtPrice?: string | null;
   stock: number;
   isActive: boolean;
   barcode?: string | null;

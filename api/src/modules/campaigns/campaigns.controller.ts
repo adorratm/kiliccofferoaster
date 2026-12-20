@@ -26,7 +26,7 @@ export class CampaignsController {
   @Get('active')
   @ApiOperation({ summary: 'Aktif flash kampanyalar' })
   listActive() {
-    return this.campaigns.listActiveNow();
+    return this.campaigns.listActivePublic();
   }
 
   @Roles(...OPS_ROLES)

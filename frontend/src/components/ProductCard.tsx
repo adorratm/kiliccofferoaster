@@ -10,7 +10,12 @@ type Props = {
 
 export function ProductCard({ product }: Props) {
   const img = productImage(product.imageUrl, product.slug);
-  const price = product.variants?.[0]?.price ?? product.basePrice;
+  const firstVariant = product.variants?.[0];
+  const price = firstVariant?.price ?? product.salePrice ?? product.basePrice;
+  const compareAt = firstVariant
+    ? firstVariant.compareAtPrice
+    : product.compareAtPrice;
+  const onSale = Boolean(compareAt && Number(compareAt) > Number(price));
   const specs = [
     { label: "Rakım", value: product.altitude, en: false },
     { label: "İşlem", value: product.process, en: true },
@@ -32,6 +37,11 @@ export function ProductCard({ product }: Props) {
             className="media-lift object-cover"
             sizes="(max-width: 768px) 100vw, 33vw"
           />
+          {onSale && product.campaignName ? (
+            <div className="absolute left-4 bottom-4 bg-primary px-2 py-1 font-meta text-[10px] uppercase text-on-primary">
+              {product.campaignName}
+            </div>
+          ) : null}
           {product.badge ? (
             <div className="absolute right-4 top-4 bg-cta px-2 py-1 font-meta text-[10px] uppercase text-on-cta">
               {product.badge}
@@ -44,7 +54,12 @@ export function ProductCard({ product }: Props) {
             <h3 className="font-display text-2xl leading-none tracking-wide">
               {displayUpper(product.name)}
             </h3>
-            <span className="shrink-0 font-meta text-sm text-primary">
+            <span className="flex shrink-0 flex-col items-end font-meta text-sm text-primary">
+              {onSale ? (
+                <span className="text-[11px] text-secondary line-through">
+                  {formatMoney(compareAt as string, product.currency)}
+                </span>
+              ) : null}
               {formatMoney(price, product.currency)}
             </span>
           </div>

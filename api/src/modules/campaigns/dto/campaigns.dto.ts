@@ -1,5 +1,8 @@
 import {
+  ArrayMaxSize,
   ArrayUnique,
+  IsNotEmpty,
+  ValidateNested,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -15,6 +18,25 @@ import {
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 
+export class CampaignItemPriceDto {
+  @ApiProperty()
+  @IsUUID('4')
+  productId!: string;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Boş = varyantsız ürün' })
+  @IsOptional()
+  @IsUUID('4')
+  variantId?: string | null;
+
+  @ApiProperty({ example: 349.9, description: 'Kampanya süresince satış fiyatı (KDV dahil)' })
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(10_000_000)
+  @IsNotEmpty()
+  price!: number;
+}
+
 export class CreateCampaignDto {
   @ApiProperty()
   @IsString()
@@ -28,12 +50,27 @@ export class CreateCampaignDto {
   @MaxLength(160)
   slug?: string;
 
-  @ApiProperty({ example: 15, description: 'İndirim yüzdesi 1–90' })
+  @ApiPropertyOptional({
+    example: 15,
+    description: 'Genel indirim yüzdesi 0–90 (0 = yalnız ürün bazlı fiyatlar)',
+  })
+  @IsOptional()
   @Type(() => Number)
   @IsNumber()
-  @Min(1)
+  @Min(0)
   @Max(90)
-  discountPercent!: number;
+  discountPercent?: number;
+
+  @ApiPropertyOptional({
+    type: [CampaignItemPriceDto],
+    description: 'Ürün/varyant bazlı sabit kampanya fiyatları',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5000)
+  @ValidateNested({ each: true })
+  @Type(() => CampaignItemPriceDto)
+  itemPrices?: CampaignItemPriceDto[];
 
   @ApiPropertyOptional({
     type: [String],

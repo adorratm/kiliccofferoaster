@@ -6,6 +6,18 @@ import { asArray } from '@/lib/utils';
 import { DataTable } from '@/components/DataTable';
 import { Checkbox } from '@/components/Checkbox';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import {
+  CampaignPriceEditor,
+  lineKey,
+  type PickerProduct,
+  type PriceMap,
+} from '@/components/CampaignPriceEditor';
+
+type ItemPrice = {
+  productId: string;
+  variantId: string | null;
+  price: string | number;
+};
 
 type Campaign = {
   id: string;
@@ -13,6 +25,7 @@ type Campaign = {
   slug: string;
   discountPercent: string | number;
   productIds: string[];
+  itemPrices?: ItemPrice[];
   startsAt?: string | null;
   endsAt?: string | null;
   isActive: boolean;
@@ -23,7 +36,8 @@ type FormState = {
   name: string;
   slug: string;
   discountPercent: string;
-  productIdsText: string;
+  productIds: string[];
+  prices: PriceMap;
   startsAt: string;
   endsAt: string;
   isActive: boolean;
@@ -32,8 +46,9 @@ type FormState = {
 const emptyForm = (): FormState => ({
   name: '',
   slug: '',
-  discountPercent: '15',
-  productIdsText: '',
+  discountPercent: '0',
+  productIds: [],
+  prices: {},
   startsAt: '',
   endsAt: '',
   isActive: true,
@@ -56,6 +71,35 @@ export default function CampaignsPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [products, setProducts] = useState<PickerProduct[]>([]);
+  const [productsLoading, setProductsLoading] = useState(false);
+  const [productsLoaded, setProductsLoaded] = useState(false);
+
+  async function loadProducts() {
+    if (productsLoaded || productsLoading) return;
+    setProductsLoading(true);
+    try {
+      const all: PickerProduct[] = [];
+      for (let page = 1; page <= 50; page++) {
+        const data = await api<{ items?: PickerProduct[]; total?: number }>(
+          `/products/admin/all?limit=100&page=${page}&includeInactive=true`,
+        );
+        const items = asArray<PickerProduct>(data);
+        all.push(...items);
+        const total = Number(data?.total ?? 0);
+        if (!items.length || items.length < 100 || (total && all.length >= total)) break;
+      }
+      all.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+      setProducts(all);
+      setProductsLoaded(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Ürünler yüklenemedi');
+    } finally {
+      setProductsLoading(false);
+    }
+  }
+
+  const productNames = new Map(products.map((p) => [p.id, p.name]));
 
   async function load() {
     setLoading(true);
@@ -79,6 +123,7 @@ export default function CampaignsPage() {
     setForm(emptyForm());
     setEditing(true);
     setMessage(null);
+    void loadProducts();
   }
 
   function startEdit(row: Campaign) {
@@ -87,13 +132,20 @@ export default function CampaignsPage() {
       name: row.name,
       slug: row.slug,
       discountPercent: String(row.discountPercent),
-      productIdsText: (row.productIds || []).join(', '),
+      productIds: row.productIds || [],
+      prices: Object.fromEntries(
+        (row.itemPrices || []).map((p) => [
+          lineKey(p.productId, p.variantId),
+          Number(p.price).toFixed(2),
+        ]),
+      ),
       startsAt: toLocalInput(row.startsAt),
       endsAt: toLocalInput(row.endsAt),
       isActive: row.isActive,
     });
     setEditing(true);
     setMessage(null);
+    void loadProducts();
   }
 
   async function onSubmit(e: FormEvent) {
@@ -102,15 +154,31 @@ export default function CampaignsPage() {
     setError(null);
     setMessage(null);
     try {
-      const productIds = form.productIdsText
-        .split(/[,\s]+/)
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const itemPrices: Array<{ productId: string; variantId: string | null; price: number }> = [];
+      for (const [key, raw] of Object.entries(form.prices)) {
+        if (!raw?.trim()) continue;
+        const price = Number(raw.replace(/\s/g, '').replace(',', '.'));
+        const [productId, variantId] = key.split(':');
+        if (!Number.isFinite(price) || price <= 0) {
+          const name = productNames.get(productId) || productId;
+          throw new Error(`Geçersiz kampanya fiyatı: ${name} (${raw})`);
+        }
+        itemPrices.push({
+          productId,
+          variantId: variantId || null,
+          price: Math.round(price * 100) / 100,
+        });
+      }
+      const percent = Number(form.discountPercent || 0);
+      if (!(percent > 0) && !itemPrices.length) {
+        throw new Error('Genel % indirim girin veya en az bir ürüne kampanya fiyatı yazın');
+      }
       const body = {
         name: form.name.trim(),
         slug: form.slug.trim() || undefined,
-        discountPercent: Number(form.discountPercent),
-        productIds,
+        discountPercent: percent,
+        productIds: form.productIds,
+        itemPrices,
         startsAt: form.startsAt
           ? new Date(form.startsAt).toISOString()
           : undefined,
@@ -152,8 +220,8 @@ export default function CampaignsPage() {
           <p className="mono text-[10px] uppercase text-muted">Pazarlama</p>
           <h2 className="text-xl font-semibold">Flash kampanyalar</h2>
           <p className="mt-1 text-sm text-muted">
-            Ürün ID listesi boşsa tüm ürünlere uygulanır. Sepete eklerken fiyat
-            otomatik düşer.
+            Ürün ve varyantlara tek tek ya da toplu kampanya fiyatı girin; kampanya
+            süresince vitrin, mobil ve sepette bu fiyatlar geçerli olur.
           </p>
         </div>
         <button
@@ -204,12 +272,12 @@ export default function CampaignsPage() {
               />
             </label>
             <label className="text-sm">
-              İndirim %
+              Genel indirim % (0 = kapalı)
               <input
-                required
                 type="number"
-                min={1}
+                min={0}
                 max={90}
+                step="0.01"
                 value={form.discountPercent}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, discountPercent: e.target.value }))
@@ -217,17 +285,32 @@ export default function CampaignsPage() {
                 className="mt-1 w-full border border-border-muted bg-background px-3 py-2"
               />
             </label>
-            <label className="text-sm md:col-span-2">
-              Ürün ID’leri (virgülle; boş = tümü)
-              <textarea
-                value={form.productIdsText}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, productIdsText: e.target.value }))
-                }
-                rows={2}
-                className="mt-1 w-full border border-border-muted bg-background px-3 py-2 font-mono text-xs"
-              />
-            </label>
+            <div className="text-sm">
+              Genel % kapsamı
+              <div className="mt-1 flex flex-wrap items-center gap-2 border border-border-muted bg-background px-3 py-2">
+                {Number(form.discountPercent) > 0 ? (
+                  form.productIds.length ? (
+                    <>
+                      <span>{form.productIds.length} ürün</span>
+                      <button
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, productIds: [] }))}
+                        className="text-xs text-accent hover:underline"
+                      >
+                        Tüm ürünlere çevir
+                      </button>
+                    </>
+                  ) : (
+                    <span>Tüm ürünler</span>
+                  )
+                ) : (
+                  <span className="text-muted">Yalnız aşağıdaki ürün fiyatları</span>
+                )}
+              </div>
+              <span className="mt-1 block text-xs text-muted">
+                Aşağıda ürün seçip “% kapsamı yap” ile daraltabilirsiniz.
+              </span>
+            </div>
             <label className="text-sm">
               Başlangıç
               <input
@@ -251,6 +334,15 @@ export default function CampaignsPage() {
               />
             </label>
           </div>
+          <CampaignPriceEditor
+            products={products}
+            loading={productsLoading}
+            prices={form.prices}
+            onPricesChange={(prices) => setForm((f) => ({ ...f, prices }))}
+            onUseSelectionAsScope={(productIds) =>
+              setForm((f) => ({ ...f, productIds }))
+            }
+          />
           <Checkbox
             checked={form.isActive}
             onChange={(isActive) => setForm((f) => ({ ...f, isActive }))}
@@ -285,15 +377,37 @@ export default function CampaignsPage() {
             {
               key: 'discount',
               header: '%',
-              render: (r) => `${r.discountPercent}%`,
+              render: (r) =>
+                Number(r.discountPercent) > 0 ? `%${Number(r.discountPercent)}` : '—',
             },
             {
               key: 'scope',
               header: 'Kapsam',
-              render: (r) =>
-                r.productIds?.length
-                  ? `${r.productIds.length} ürün`
-                  : 'Tüm ürünler',
+              render: (r) => {
+                const parts: string[] = [];
+                if (Number(r.discountPercent) > 0) {
+                  parts.push(r.productIds?.length ? `% → ${r.productIds.length} ürün` : '% → tüm ürünler');
+                }
+                if (r.itemPrices?.length) parts.push(`${r.itemPrices.length} özel fiyat`);
+                return parts.join(' · ') || '—';
+              },
+            },
+            {
+              key: 'dates',
+              header: 'Süre',
+              render: (r) => {
+                const f = (d?: string | null) =>
+                  d ? new Date(d).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : null;
+                const now = Date.now();
+                const ended = r.endsAt && new Date(r.endsAt).getTime() < now;
+                const pending = r.startsAt && new Date(r.startsAt).getTime() > now;
+                return (
+                  <span className={ended ? 'text-muted' : undefined}>
+                    {f(r.startsAt) || 'Hemen'} → {f(r.endsAt) || 'Süresiz'}
+                    {ended ? ' (bitti)' : pending ? ' (bekliyor)' : ''}
+                  </span>
+                );
+              },
             },
             {
               key: 'active',

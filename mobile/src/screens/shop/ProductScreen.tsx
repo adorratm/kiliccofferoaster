@@ -183,6 +183,9 @@ export function ProductScreen({ navigation, route }: Props) {
       ) || variants.find((v) => v.weightLabel === weightLabel)
     : variants.find((v) => v.id === variantId) || variants[0];
   const amount = selected?.price ?? product?.salePrice ?? product?.basePrice;
+  const compareAt = selected
+    ? selected.compareAtPrice
+    : product?.compareAtPrice;
   const stock = selected ? stockQty(selected.stock) : stockQty(product?.stock);
   const origin = productOrigin(product?.originCountry, product?.originRegion);
   const roastLevelLabel = roastLabel(product?.roastLevel);
@@ -309,9 +312,9 @@ export function ProductScreen({ navigation, route }: Props) {
 
         <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 12, gap: 10 }}>
           <Text style={[price, { fontSize: 22 }]}>{formatMoney(amount, product.currency)}</Text>
-          {product.compareAtPrice && Number(product.compareAtPrice) > Number(amount) ? (
+          {compareAt && Number(compareAt) > Number(amount) ? (
             <Text style={{ color: colors.muted, textDecorationLine: 'line-through' }}>
-              {formatMoney(product.compareAtPrice, product.currency)}
+              {formatMoney(compareAt, product.currency)}
             </Text>
           ) : null}
         </View>

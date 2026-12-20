@@ -52,6 +52,7 @@ import {
   calculatePaytrSettlement,
   PaytrSettlement,
 } from '@modules/payments/paytr-settlement';
+import { CampaignsService } from '@modules/campaigns/campaigns.service';
 
 const RETURN_WINDOW_DAYS = 14;
 
@@ -67,6 +68,7 @@ export class OrdersService {
     private readonly inventory: InventoryService,
     private readonly paytr: PaytrService,
     private readonly marketplace: MarketplaceService,
+    private readonly campaigns: CampaignsService,
   ) {}
 
   async createFromCart(
@@ -98,6 +100,8 @@ export class OrdersService {
     }
 
     await this.inventory.assertCartStock(cart.items);
+    // Sipariş anında kampanya fiyatlarını yeniden hesapla (süresi biten indirim uygulanmasın)
+    await this.campaigns.refreshCartItemPrices(cart.items);
 
     const subtotal = cart.items.reduce(
       (sum, item) => sum + Number(item.unitPrice) * item.quantity,
