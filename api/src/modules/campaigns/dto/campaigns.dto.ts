@@ -28,7 +28,10 @@ export class CampaignItemPriceDto {
   @IsUUID('4')
   variantId?: string | null;
 
-  @ApiProperty({ example: 349.9, description: 'Kampanya süresince satış fiyatı (KDV dahil)' })
+  @ApiProperty({
+    example: 349.9,
+    description: 'Kampanya süresince satış fiyatı (KDV dahil)',
+  })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)

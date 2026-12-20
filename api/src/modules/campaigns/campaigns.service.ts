@@ -169,7 +169,9 @@ export class CampaignsService {
       let candidate: number | null = null;
 
       const variantHit = variantId
-        ? items.find((p) => p.productId === productId && p.variantId === variantId)
+        ? items.find(
+            (p) => p.productId === productId && p.variantId === variantId,
+          )
         : undefined;
       const productHit = items.find(
         (p) => p.productId === productId && !p.variantId,
@@ -269,7 +271,12 @@ export class CampaignsService {
     let anyVariantName: string | null = null;
     if (product.variants?.length) {
       decorated.variants = product.variants.map((v, idx) => {
-        const info = this.resolvePrice(active, product.id, v.id ?? null, v.price);
+        const info = this.resolvePrice(
+          active,
+          product.id,
+          v.id ?? null,
+          v.price,
+        );
         if (!info) return v;
         if (idx === 0) firstVariantInfo = info;
         anyVariantName = anyVariantName ?? info.campaignName;
@@ -279,10 +286,15 @@ export class CampaignsService {
           compareAtPrice: info.compareAtPrice,
           campaignName: info.campaignName,
         };
-      }) as T['variants'];
+      });
     }
 
-    const baseInfo = this.resolvePrice(active, product.id, null, product.basePrice);
+    const baseInfo = this.resolvePrice(
+      active,
+      product.id,
+      null,
+      product.basePrice,
+    );
     const info: CampaignPriceInfo | null = baseInfo ?? firstVariantInfo;
     if (info) {
       decorated.salePrice = info.salePrice;
