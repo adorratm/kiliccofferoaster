@@ -90,7 +90,15 @@
     "semver@npm:~7.7.3": "7.8.6",
     "minimatch@npm:11.0.9": "11.0.19",
     "@expo/cli": "^58.1.26",
-    "node-forge": "portal:./.yarn/vendor/node-forge"
+    "node-forge": "portal:./.yarn/vendor/node-forge",
+    "minimatch@npm:^9.0.3": "11.0.19",
+    "minimatch@npm:^9.0.4": "11.0.19",
+    "minimatch@npm:^10.2.2": "11.0.19",
+    "minimatch@npm:^10.2.5": "11.0.19",
+    "minimatch@npm:^10.2.6": "11.0.19",
+    "glob@npm:^10.4.1": "14.0.9",
+    "glob@npm:^13.0.6": "14.0.9",
+    "css-what": "8.1.0"
   },
   "volta": {
     "node": "26.15.1",
